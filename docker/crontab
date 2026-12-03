@@ -1,0 +1,1 @@
+* * * * * www-data cd /var/www/html && php spark benchsms:deliver >> /var/www/html/writable/logs/deliver.log 2>&1

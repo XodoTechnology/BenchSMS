@@ -1,0 +1,24 @@
+#--------------------------------------------------------------------
+# BenchSMS environment
+# Copy to .env -- or set these as real env vars in compose.
+#--------------------------------------------------------------------
+
+CI_ENVIRONMENT = production
+
+# Public URL this service is reachable at (used to build media links
+# handed to webhooks). Include trailing slash.
+app.baseURL = 'http://localhost:8085/'
+app_baseURL = 'http://localhost:8085/'
+
+# First-run admin password for the web UI. After first login it can be
+# changed in Settings and this value is ignored.
+ADMIN_PASSWORD = 'change-me'
+
+# Default DB: SQLite file at writable/benchsms.db -- nothing to set.
+# To use Postgres/MySQL instead, set the standard CI4 vars:
+# database.default.hostname = db
+# database.default.database = benchsms
+# database.default.username = benchsms
+# database.default.password = secret
+# database.default.DBDriver = Postgre
+# database.default.port = 5432

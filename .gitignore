@@ -1,0 +1,14 @@
+/vendor/
+/.env
+/writable/*
+!/writable/.htaccess
+!/writable/cache/
+!/writable/logs/
+!/writable/session/
+!/writable/uploads/
+/writable/cache/*
+/writable/logs/*
+/writable/session/*
+/writable/uploads/*
+.phpunit.result.cache
+build/

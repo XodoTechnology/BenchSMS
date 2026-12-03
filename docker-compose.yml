@@ -1,0 +1,23 @@
+services:
+  benchsms:
+    build: .
+    container_name: benchsms
+    restart: unless-stopped
+    ports:
+      - "8085:80"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set in .env}   # first-run admin password
+      app_baseURL: ${APP_BASEURL:-http://localhost:8085/}
+      CI_ENVIRONMENT: production
+      # Default DB is a SQLite file inside the volume. To use Postgres/MySQL
+      # instead, set database.default.* envs (see env file).
+      # database.default.DBDriver: Postgre
+      # database.default.hostname: db
+      # database.default.database: benchsms
+      # database.default.username: benchsms
+      # database.default.password: benchsms
+    volumes:
+      - benchsms-data:/var/www/html/writable
+
+volumes:
+  benchsms-data:

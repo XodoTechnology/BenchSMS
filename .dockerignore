@@ -1,0 +1,6 @@
+.git
+vendor
+writable
+.env
+docker-compose.yml
+README.md
