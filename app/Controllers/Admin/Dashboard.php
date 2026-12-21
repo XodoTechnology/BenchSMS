@@ -67,6 +67,9 @@ class Dashboard extends Controller
         $a = (new MessageAttachmentModel())->find((int) $id);
         $full = $a ? WRITEPATH . $a['path'] : null;
         if (!$a || !is_file($full)) return $this->response->setStatusCode(404);
-        return $this->response->setContentType($a['mime'])->setBody(file_get_contents($full));
+        return \App\Libraries\MediaStore::safeHeaders(
+            $this->response->setBody(file_get_contents($full)),
+            $a['mime'], $a['filename']
+        );
     }
 }

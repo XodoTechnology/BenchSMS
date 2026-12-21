@@ -19,10 +19,9 @@ class Media extends Controller
             return $this->response->setStatusCode(403);
         }
 
-        return $this->response
-            ->setContentType($a['mime'])
-            ->setHeader('Content-Disposition', 'inline; filename="' . basename($a['filename']) . '"')
-            ->setHeader('Cache-Control', 'private, max-age=86400')
-            ->setBody(file_get_contents($full));
+        return \App\Libraries\MediaStore::safeHeaders(
+            $this->response->setBody(file_get_contents($full)),
+            $a['mime'], $a['filename']
+        );
     }
 }

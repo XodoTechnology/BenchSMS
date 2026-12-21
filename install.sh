@@ -90,6 +90,7 @@ app.baseURL = '$BASEURL'
 app_baseURL = '$BASEURL'
 ADMIN_PASSWORD = '$PASSWORD'
 EOF
+  chown root:www-data .env && chmod 640 .env
   ok "admin password: $PASSWORD  (shown once -- save it)"
 
   say "Apache vhost on port $PORT"
@@ -168,6 +169,7 @@ install_docker() {
 ADMIN_PASSWORD = $PASSWORD
 APP_BASEURL = http://$DOMAIN:$PORT/
 EOF
+  chmod 600 .env
 
   say "Building + starting containers"
   docker compose up -d --build

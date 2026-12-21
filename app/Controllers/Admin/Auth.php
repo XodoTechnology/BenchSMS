@@ -19,6 +19,12 @@ class Auth extends Controller
 
     public function login()
     {
+        // Brute-force guard: cap attempts per source IP.
+        $ip = $this->request->getIPAddress();
+        if (!\App\Libraries\RateLimit::hits("adminlogin:$ip", 10, 300)) {
+            return redirect()->back()->with('error', 'Too many attempts -- try again in a few minutes');
+        }
+
         $settings = new SettingModel();
         $hash = $settings->get('admin_password_hash');
         $pass = (string) $this->request->getPost('password');

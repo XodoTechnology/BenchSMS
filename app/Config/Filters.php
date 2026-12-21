@@ -37,6 +37,7 @@ class Filters extends BaseFilters
         'apikey'        => \App\Filters\ApiKeyAuth::class,
         'deviceauth'    => \App\Filters\DeviceAuth::class,
         'adminauth'     => \App\Filters\AdminAuth::class,
+        'securecookie'  => \App\Filters\SecureCookie::class,
     ];
 
     /**
@@ -76,6 +77,7 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             'csrf' => ['except' => ['api/*', '2010-04-01/*', 'media/*', 'healthz']],
+            'securecookie',
         ],
         'after' => [
             // 'honeypot',

@@ -65,6 +65,32 @@ going anywhere near the internet. Easiest is a reverse proxy (nginx/caddy/
 Traefik) terminating TLS and proxying to `:8085`, then set `app.baseURL` to
 the `https://` URL (it's baked into webhook media links).
 
+When proxying, tell BenchSMS to trust the proxy's forwarded headers or it
+will see every client as the proxy IP (and won't mark session cookies
+Secure):
+
+```
+# .env -- comma-separated IPs/subnets, optionally =HeaderName
+app.trustedProxies = "127.0.0.1,10.0.0.0/8=X-Forwarded-For"
+```
+
+Direct Apache installs with `SSLEngine on` need nothing extra -- the app
+detects HTTPS itself and sets the Secure cookie flag automatically.
+
+## 2b. Security notes
+
+- API keys, device tokens, media tokens and webhook secrets are stored as
+  SHA-256/HMAC hashes only; plaintext is shown once at creation.
+- Admin login is rate-limited (10 attempts / 5 min / IP) and all admin POSTs
+  require CSRF tokens; sessions regenerate on login.
+- Remote MMS media URLs are SSRF-guarded: private/reserved IPs and
+  non-http(s) schemes are refused, DNS answers are validated and pinned for
+  the fetch (rebinding-safe), redirects are re-validated per hop, and
+  downloads cap at 5MB.
+- Stored attachments serve with `nosniff` + a sandboxed CSP; active types
+  (svg/html/xml/js/pdf) are forced to download.
+- Device tokens can only read attachments belonging to their own messages.
+
 ## 3. Admin UI walkthrough
 
 Log in at `http://host:port/` with `ADMIN_PASSWORD` (change it in

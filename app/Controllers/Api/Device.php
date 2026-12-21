@@ -153,7 +153,11 @@ class Device extends ResourceController
 
         $stored = 0;
         foreach (array_slice($attachments, 0, 10) as $a) {
-            if (!empty($a['data']) && $this->putBase64Limited((int) $id, $a)) $stored++;
+            if (!empty($a['data']) && \App\Libraries\MediaStore::putBase64(
+                (int) $id, (string) $a['data'],
+                substr((string) ($a['mime'] ?? 'application/octet-stream'), 0, 100),
+                (string) ($a['filename'] ?? 'media')
+            )) $stored++;
         }
         if ($stored) $messages->update($id, ['media_count' => $stored, 'type' => 'mms']);
 
@@ -168,10 +172,17 @@ class Device extends ResourceController
         $full = $a ? WRITEPATH . $a['path'] : null;
         if (!$a || !is_file($full)) return $this->failNotFound();
 
-        return $this->response
-            ->setContentType($a['mime'])
-            ->setHeader('Content-Disposition', 'inline; filename="' . basename($a['filename']) . '"')
-            ->setBody(file_get_contents($full));
+        // Only the device that owns the message may pull its media.
+        $device = $this->request->benchsmsDevice;
+        $msg = (new MessageModel())->find((int) $a['message_id']);
+        if (!$msg || (int) $msg['device_id'] !== (int) $device['id']) {
+            return $this->failNotFound();
+        }
+
+        return \App\Libraries\MediaStore::safeHeaders(
+            $this->response->setBody(file_get_contents($full)),
+            $a['mime'], $a['filename']
+        );
     }
 
     /** Body parsed as JSON only when it actually is -- getJSON() throws otherwise. */
