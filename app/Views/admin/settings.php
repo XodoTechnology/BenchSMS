@@ -14,7 +14,7 @@
         <td>
           <span class="pill <?= $online ? 'ok' : 'dim' ?>"><?= $online ? 'online' : 'offline' ?></span>
           <?= $d['enabled'] ? '' : '<span class="pill bad">disabled</span>' ?>
-          <?= $d['battery'] !== null ? "<span class='muted'>{$d['battery']}%</span>" : '' ?>
+          <?= $d['battery'] !== null ? '<span class="muted">' . esc($d['battery']) . '%</span>' : '' ?>
         </td>
         <td class="muted"><?= esc($d['last_seen_at']) ?></td>
         <td>
@@ -96,9 +96,9 @@
           <td class="muted"><?= $dl['webhook_id'] ?></td>
           <td class="muted"><?= $dl['message_id'] ?></td>
           <td><?= esc($dl['event']) ?></td>
-          <td><?= $dl['attempts'] ?></td>
+          <td class="muted"><?= esc($dl['attempts']) ?></td>
           <td><?= esc($dl['last_code']) ?><?= $dl['last_error'] ? ' <span class="muted">' . esc($dl['last_error']) . '</span>' : '' ?></td>
-          <td><span class="pill <?= $dl['delivered_at'] ? 'ok' : 'bad' ?>"><?= $dl['delivered_at'] ? 'delivered' : 'pending' ?></span></td>
+          <td><span class="pill <?= $dl['delivered_at'] ? 'ok' : 'bad' ?>"><?= $dl['delivered_at'] ? 'delivered' : (!empty($dl['dead_at']) ? 'dead' : 'pending') ?></span></td>
         </tr>
       <?php endforeach; ?>
     </table>

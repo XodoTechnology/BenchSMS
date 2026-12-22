@@ -14,6 +14,10 @@ class PairingCodeModel extends Model
 
     public function generate(int $ttlMinutes = 10): string
     {
+        // Codes are tiny and accumulate forever otherwise -- sweep expired ones.
+        $this->db->table('pairing_codes')
+            ->where('expires_at <', date('Y-m-d H:i:s'))->delete();
+
         $code = (string) random_int(100000, 999999);
         $this->insert([
             'code'       => $code,
@@ -23,12 +27,16 @@ class PairingCodeModel extends Model
         return $code;
     }
 
+    /**
+     * Atomically mark a live code used. Two simultaneous pair calls can't
+     * both win: the second UPDATE matches 0 rows.
+     */
     public function consume(string $code): bool
     {
-        $row = $this->where('code', $code)->where('used', 0)
-            ->where('expires_at >=', date('Y-m-d H:i:s'))->first();
-        if (!$row) return false;
-        $this->update($row['id'], ['used' => 1]);
-        return true;
+        $this->db->table('pairing_codes')
+            ->where('code', $code)->where('used', 0)
+            ->where('expires_at >=', date('Y-m-d H:i:s'))
+            ->update(['used' => 1]);
+        return $this->db->affectedRows() > 0;
     }
 }

@@ -29,11 +29,13 @@ class ApiKeyAuth implements FilterInterface
         // TechBench "generic" provider can also send the raw header value
         if (!$key && $auth) $key = trim($auth);
 
-        if (!$key || !(new \App\Models\ApiKeyModel())->findByKey($key)) {
+        $row = $key ? (new \App\Models\ApiKeyModel())->findByKey($key) : null;
+        if (!$row) {
             return service('response')->setStatusCode(401)->setJSON([
                 'message' => 'Invalid or missing API key', 'status' => 'error',
             ]);
         }
+        $request->benchsmsApiKey = $row;
     }
 
     public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)

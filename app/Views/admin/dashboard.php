@@ -8,7 +8,7 @@
       <h2><?= esc($d['name']) ?> <?= $online ? '<span class="pill ok">online</span>' : '<span class="pill dim">offline</span>' ?></h2>
       <div class="muted">
         <?= esc($d['phone_number'] ?: 'no number reported') ?><br>
-        <?= $d['battery'] !== null ? "Battery {$d['battery']}%" : '' ?>
+        <?= $d['battery'] !== null ? 'Battery ' . esc($d['battery']) . '%' : '' ?>
         <?= $d['signal'] ? " · {$d['signal']}" : '' ?><br>
         Last seen <?= $d['last_seen_at'] ? esc($d['last_seen_at']) : 'never' ?>
       </div>

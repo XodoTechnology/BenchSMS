@@ -23,8 +23,8 @@ TechBench ──POST──► BenchSMS ──poll──► phone (SIM) ──sen
 
 ```bash
 git clone <repo> benchsms && cd benchsms
-cp .env.example .env    # or: ADMIN_PASSWORD=secret docker compose up -d --build
-# set ADMIN_PASSWORD in .env first!
+cp env .env    # set ADMIN_PASSWORD + app.baseURL first!
+# or skip .env entirely: ADMIN_PASSWORD=secret docker compose up -d --build
 docker compose up -d --build
 ```
 

@@ -55,11 +55,12 @@ class Device extends ResourceController
     {
         $device = $this->request->benchsmsDevice;
         $json = $this->jsonBody();
+        $battery = is_scalar($json['battery'] ?? null) ? (int) $json['battery'] : $device['battery'];
         (new DeviceModel())->update($device['id'], [
-            'battery'      => $json['battery'] ?? $device['battery'],
-            'signal'       => $json['signal'] ?? $device['signal'],
-            'app_version'  => $json['app_version'] ?? $device['app_version'],
-            'phone_number' => trim($json['phone_number'] ?? '') ?: $device['phone_number'],
+            'battery'      => $battery === null ? null : max(0, min(100, (int) $battery)),
+            'signal'       => is_scalar($json['signal'] ?? null) ? substr((string) $json['signal'], 0, 50) : $device['signal'],
+            'app_version'  => is_scalar($json['app_version'] ?? null) ? substr((string) $json['app_version'], 0, 32) : $device['app_version'],
+            'phone_number' => substr(trim(is_scalar($json['phone_number'] ?? null) ? (string) $json['phone_number'] : ''), 0, 32) ?: $device['phone_number'],
             'last_seen_at' => date('Y-m-d H:i:s'),
         ]);
         return $this->respond(['status' => 'ok']);
@@ -111,11 +112,18 @@ class Device extends ResourceController
         $msg = $messages->where('device_id', $device['id'])->find((int) $id);
         if (!$msg) return $this->failNotFound('Message not found');
 
+        // 'delivered' is terminal -- a late 'sent' report must not downgrade it.
+        if ($msg['status'] === 'delivered' && $status === 'sent') {
+            return $this->respond(['status' => 'ok']);
+        }
+
         $messages->update($msg['id'], array_filter([
             'status'       => $status,
-            'error'        => $status === 'failed' ? substr((string) ($json['error'] ?? 'send failed'), 0, 255) : null,
+            'error'        => $status === 'failed'
+                ? substr(is_scalar($json['error'] ?? null) ? (string) $json['error'] : 'send failed', 0, 255)
+                : null,
             'sent_at'      => $status !== 'failed' ? date('Y-m-d H:i:s') : null,
-            'num_segments' => $json['segments'] ?? null,
+            'num_segments' => is_numeric($json['segments'] ?? null) ? (int) $json['segments'] : null,
         ]));
 
         WebhookForwarder::fire((int) $msg['id'], 'status');
@@ -129,13 +137,27 @@ class Device extends ResourceController
         $device = $this->request->benchsmsDevice;
         $json = $this->jsonBody();
 
-        $from = trim($json['from'] ?? '');
-        $body = (string) ($json['body'] ?? '');
+        // Spam to the gateway phone becomes inbound posts -- cap the rate.
+        // The app's retry queue absorbs 429s, so legit texts aren't lost.
+        if (!\App\Libraries\RateLimit::hits('device:' . $device['id'], 60, 60)) {
+            return $this->respond(['status' => 'error', 'message' => 'Rate limit exceeded'], 429);
+        }
+
+        $from = is_scalar($json['from'] ?? null) ? trim((string) $json['from']) : '';
+        $body = is_scalar($json['body'] ?? null) ? mb_substr((string) $json['body'], 0, 16000) : '';
         $type = in_array($json['type'] ?? '', ['sms', 'mms'], true) ? $json['type'] : 'sms';
         $attachments = is_array($json['attachments'] ?? null) ? $json['attachments'] : [];
-        if (!$from) return $this->failValidationErrors(['from' => 'required']);
+        if (mb_strlen($from) > 64 || $from === '') {
+            return $this->failValidationErrors(['from' => 'required, max 64 chars']);
+        }
         if ($body === '' && !$attachments) {
             return $this->failValidationErrors(['body' => 'required without attachments']);
+        }
+
+        $receivedAt = $json['received_at'] ?? null;
+        if (!is_string($receivedAt)
+            || !preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?/', $receivedAt)) {
+            $receivedAt = null;
         }
 
         $messages = new MessageModel();
@@ -147,13 +169,15 @@ class Device extends ResourceController
             'to_addr'     => $device['phone_number'],
             'from_addr'   => $from,
             'body'        => $body,
+            'subject'     => is_scalar($json['subject'] ?? null) ? substr((string) $json['subject'], 0, 255) : null,
             'status'      => 'received',
-            'received_at' => $json['received_at'] ?? date('Y-m-d H:i:s'),
+            'received_at' => $receivedAt ?: date('Y-m-d H:i:s'),
         ]);
 
         $stored = 0;
         foreach (array_slice($attachments, 0, 10) as $a) {
-            if (!empty($a['data']) && \App\Libraries\MediaStore::putBase64(
+            if (is_array($a) && !empty($a['data']) && is_scalar($a['data'])
+                && \App\Libraries\MediaStore::putBase64(
                 (int) $id, (string) $a['data'],
                 substr((string) ($a['mime'] ?? 'application/octet-stream'), 0, 100),
                 (string) ($a['filename'] ?? 'media')

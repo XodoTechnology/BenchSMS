@@ -1,1 +1,9 @@
-Deny from all
+# Apache 2.4 (authz_core) and 2.2 (access_compat) syntax -- writable/ must
+# never be web-reachable; it holds the DB, sessions, media and logs.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

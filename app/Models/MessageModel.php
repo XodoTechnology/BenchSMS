@@ -10,7 +10,7 @@ class MessageModel extends Model
     protected $primaryKey = 'id';
     protected $allowedFields = [
         'device_id', 'sid', 'direction', 'type', 'to_addr', 'from_addr',
-        'body', 'status', 'error', 'media_count', 'num_segments',
+        'body', 'subject', 'status', 'error', 'media_count', 'num_segments',
         'received_at', 'sent_at',
     ];
     protected $useTimestamps = true;
@@ -29,11 +29,16 @@ class MessageModel extends Model
     /**
      * Claim queued messages for a device -- flips queued→sending atomically.
      * Messages stuck in 'sending' for 5+ min (phone died mid-send) are
-     * re-claimed so they get another shot.
+     * re-claimed by any device so they get another shot.
+     *
+     * Each row is claimed with a conditional UPDATE and affectedRows() is
+     * checked, so two devices polling at once can't both receive the same
+     * message: the loser's UPDATE matches 0 rows and the row is excluded.
      */
     public function claimOutbox(int $deviceId, int $limit = 10): array
     {
         $staleBefore = date('Y-m-d H:i:s', time() - 300);
+        $now = date('Y-m-d H:i:s');
         $db = $this->db;
         $db->transStart();
 
@@ -43,26 +48,44 @@ class MessageModel extends Model
             ->where('status', 'queued')->where('direction', 'out')
             ->where('created_at <', date('Y-m-d H:i:s', time() - 86400))
             ->update(['status' => 'failed', 'error' => 'expired: phone offline >24h',
-                      'updated_at' => date('Y-m-d H:i:s')]);
+                      'updated_at' => $now]);
 
-        $rows = $db->table('messages')
+        $rows = $this->claimableQuery($db, $deviceId, $staleBefore)
+            ->orderBy('id', 'ASC')->limit($limit)->get()->getResultArray();
+
+        $claimed = [];
+        foreach ($rows as $r) {
+            $this->claimableQuery($db, $deviceId, $staleBefore)
+                ->where('id', $r['id'])
+                ->update(['device_id' => $deviceId, 'status' => 'sending', 'updated_at' => $now]);
+            if ($db->affectedRows() > 0) {
+                $r['status'] = 'sending';
+                $r['device_id'] = $deviceId;
+                $claimed[] = $r;
+            }
+        }
+        $db->transComplete();
+        return $claimed;
+    }
+
+    /**
+     * Rows a device may claim: unassigned/own 'queued', or 'sending' stale
+     * enough that the phone that took them is presumed dead.
+     */
+    private function claimableQuery($db, int $deviceId, string $staleBefore)
+    {
+        return $db->table('messages')
             ->where('direction', 'out')
             ->groupStart()
-                ->where('status', 'queued')
+                ->groupStart()
+                    ->where('status', 'queued')
+                    ->groupStart()->where('device_id', null)->orWhere('device_id', $deviceId)->groupEnd()
+                ->groupEnd()
                 ->orGroupStart()
                     ->where('status', 'sending')
                     ->where('updated_at <', $staleBefore)
                 ->groupEnd()
-            ->groupEnd()
-            ->groupStart()->where('device_id', null)->orWhere('device_id', $deviceId)->groupEnd()
-            ->orderBy('id', 'ASC')->limit($limit)->get()->getResultArray();
-        foreach ($rows as $r) {
-            $db->table('messages')->where('id', $r['id'])
-                ->whereIn('status', ['queued', 'sending'])
-                ->update(['device_id' => $deviceId, 'status' => 'sending', 'updated_at' => date('Y-m-d H:i:s')]);
-        }
-        $db->transComplete();
-        return $rows;
+            ->groupEnd();
     }
 
     public function recent(int $limit = 100, ?string $direction = null): array

@@ -19,7 +19,7 @@ class Dashboard extends Controller
             'recent'    => $messages->recent(20),
             'queued'    => $messages->where('status', 'queued')->countAllResults(),
             'failed'    => $messages->where('status', 'failed')->countAllResults(),
-            'pendingWh' => (new WebhookDeliveryModel())->where('delivered_at', null)->countAllResults(),
+            'pendingWh' => (new WebhookDeliveryModel())->where('delivered_at', null)->where('dead_at', null)->countAllResults(),
         ]);
     }
 

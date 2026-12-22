@@ -39,6 +39,14 @@ ask()  { # ask VAR "prompt" "default"
   read -r -p "$prompt${def:+ [$def]}: " reply
   eval "$var=\"${reply:-$def}\""
 }
+# .env values are single-quoted (bare) or bare (compose) -- quotes,
+# backslashes and whitespace would corrupt the file.
+check_password() {
+  case "$PASSWORD" in
+    *"'"*|*'"'*|*'\'*|*[[:space:]]*)
+      die "password may not contain quotes, backslashes or whitespace" ;;
+  esac
+}
 
 [[ $EUID -eq 0 ]] || die "run as root (sudo ./install.sh)"
 [[ -f composer.json ]] || die "run this from the BenchSMS repo root"
@@ -79,6 +87,7 @@ install_bare() {
   composer install --no-dev --optimize-autoloader --no-interaction --quiet
 
   ask PASSWORD "Admin UI password" "$(openssl rand -hex 8)"
+  check_password
   ask DOMAIN "Public hostname or IP (for app.baseURL)" "$(hostname -I | awk '{print $1}')"
   ask PORT "HTTP port" "$PORT"
   BASEURL="http://${DOMAIN}:${PORT}/"
@@ -164,6 +173,7 @@ install_docker() {
   ok "docker $(docker --version | awk '{print $3}' | tr -d ',')"
 
   ask PASSWORD "Admin UI password" "$(openssl rand -hex 8)"
+  check_password
   ask DOMAIN "Public hostname or IP" "$(hostname -I | awk '{print $1}')"
   cat > .env <<EOF
 ADMIN_PASSWORD = $PASSWORD

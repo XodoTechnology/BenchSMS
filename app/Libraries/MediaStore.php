@@ -150,6 +150,9 @@ class MediaStore
     /** Store a base64 attachment pushed up by the phone. Capped at 2MB decoded. */
     public static function putBase64(int $messageId, string $dataB64, string $mime, string $filename): bool
     {
+        // Reject oversized payloads before decoding -- a huge base64 string
+        // would otherwise be fully materialised in memory first.
+        if (strlen($dataB64) > 3 * 1024 * 1024) return false;
         $data = base64_decode($dataB64, true);
         if ($data === false || $data === '' || strlen($data) > 2 * 1024 * 1024) return false;
         return self::put($messageId, $data, $mime, $filename);

@@ -2,6 +2,7 @@
 
 namespace App\Libraries;
 
+use App\Models\DeviceModel;
 use App\Models\MessageAttachmentModel;
 use App\Models\MessageModel;
 use App\Models\SettingModel;
@@ -19,7 +20,11 @@ class WebhookForwarder
 {
     const MAX_ATTEMPTS = 8;
 
-    /** Queue deliveries for an event and try them right away. */
+    /**
+     * Queue deliveries for an event. Rows are flushed by the
+     * benchsms:deliver cron -- never inline here, because a slow webhook
+     * endpoint would stall the device API request that triggered this.
+     */
     public static function fire(int $messageId, string $event): void
     {
         $webhooks = (new WebhookModel())->forEvent($event);
@@ -30,7 +35,7 @@ class WebhookForwarder
         $now = date('Y-m-d H:i:s');
 
         foreach ($webhooks as $wh) {
-            $id = $deliveries->insert([
+            $deliveries->insert([
                 'webhook_id'      => $wh['id'],
                 'message_id'      => $messageId,
                 'event'           => $event,
@@ -38,7 +43,6 @@ class WebhookForwarder
                 'next_attempt_at' => $now,
                 'created_at'      => $now,
             ]);
-            self::deliver((int) $id);
         }
     }
 
@@ -48,14 +52,23 @@ class WebhookForwarder
         $msg = (new MessageModel())->find($messageId);
         if (!$msg) return [];
 
+        // Twilio 'From' is the actual sender. Outbound rows only know what
+        // the client claimed -- the SIM's number is the truth.
+        $from = $msg['from_addr'] ?? '';
+        if (($msg['direction'] ?? '') === 'out' && !empty($msg['device_id'])) {
+            $device = (new DeviceModel())->find((int) $msg['device_id']);
+            if (!empty($device['phone_number'])) $from = $device['phone_number'];
+        }
+
         $fields = [
             'MessageSid'    => $msg['sid'],
-            'From'          => $msg['from_addr'] ?? '',
+            'From'          => $from,
             'To'            => $msg['to_addr'] ?? '',
             'Body'          => $msg['body'] ?? '',
             'MessageStatus' => $msg['status'],
             'Event'         => $event,
         ];
+        if (!empty($msg['subject'])) $fields['Subject'] = $msg['subject'];
 
         $attachments = (new MessageAttachmentModel())->forMessage($messageId);
         $fields['NumMedia'] = count($attachments);
@@ -93,7 +106,7 @@ class WebhookForwarder
     {
         $deliveries = new WebhookDeliveryModel();
         $d = $deliveries->find($deliveryId);
-        if (!$d || $d['delivered_at']) return true;
+        if (!$d || $d['delivered_at'] || !empty($d['dead_at'])) return true;
 
         $webhook = (new WebhookModel())->find($d['webhook_id']);
         if (!$webhook || !$webhook['enabled']) {
@@ -115,6 +128,9 @@ class WebhookForwarder
         ];
         if ($ok) {
             $update['delivered_at'] = date('Y-m-d H:i:s');
+        } elseif ($attempts >= self::MAX_ATTEMPTS) {
+            // Dead-letter: stop retrying but keep the row for the audit log.
+            $update['dead_at'] = date('Y-m-d H:i:s');
         } else {
             // backoff: 2^n minutes, capped at 4h
             $mins = min(pow(2, $attempts), 240);

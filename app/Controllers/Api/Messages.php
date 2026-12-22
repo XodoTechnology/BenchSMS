@@ -20,26 +20,47 @@ class Messages extends ResourceController
     {
         $json = $this->jsonBody();
 
-        $to   = trim($json['to']   ?? $this->request->getPost('To')   ?? $this->request->getPost('to')   ?? '');
-        $body = $json['body'] ?? $this->request->getPost('Body') ?? $this->request->getPost('body') ?? '';
-        $from = trim($json['from'] ?? $this->request->getPost('From') ?? $this->request->getPost('from') ?? '');
+        $to   = is_scalar($json['to'] ?? null) ? trim((string) $json['to']) : '';
+        if ($to === '') {
+            $to = trim((string) ($this->request->getPost('To') ?? $this->request->getPost('to') ?? ''));
+        }
+        $body = is_scalar($json['body'] ?? null) ? (string) $json['body'] : null;
+        if ($body === null) {
+            $body = (string) ($this->request->getPost('Body') ?? $this->request->getPost('body') ?? '');
+        }
+        $from = is_scalar($json['from'] ?? null) ? trim((string) $json['from']) : '';
+        if ($from === '') {
+            $from = trim((string) ($this->request->getPost('From') ?? $this->request->getPost('from') ?? ''));
+        }
 
         // Media: JSON array "media"/"media_urls", or Twilio MediaUrl / MediaUrl0..N
         $media = $json['media'] ?? $json['media_urls'] ?? [];
         if (is_string($media)) $media = [$media];
+        if (!is_array($media)) $media = [];
         foreach (['MediaUrl', 'MediaUrl0'] as $k) {
             if ($u = $this->request->getPost($k)) $media[] = $u;
         }
         for ($i = 1; $i < 10; $i++) {
             if ($u = $this->request->getPost('MediaUrl' . $i)) $media[] = $u;
         }
-        $media = array_values(array_filter(array_map('trim', $media)));
+        $media = array_values(array_filter(array_map(
+            fn ($u) => is_scalar($u) ? trim((string) $u) : '', $media)));
 
         if (!$to)  return $this->failValidation('To is required');
         if (trim((string) $body) === '' && !$media) {
             return $this->failValidation('Body or media required');
         }
         if (count($media) > 10) return $this->failValidation('Max 10 media per message');
+        if (mb_strlen($to) > 64) return $this->failValidation('To address too long');
+        if (mb_strlen($from) > 64) return $this->failValidation('From address too long');
+        if (mb_strlen((string) $body) > 8192) return $this->failValidation('Body too long (max 8192 chars)');
+        $media = array_values(array_filter($media, fn ($u) => mb_strlen($u) <= 2048));
+
+        // This endpoint spends real SMS money -- cap the blast radius per key.
+        $keyId = $this->request->benchsmsApiKey['id'] ?? null;
+        if ($keyId && !\App\Libraries\RateLimit::hits('apimsg:' . $keyId, 30, 60)) {
+            return $this->respond(['status' => 'error', 'message' => 'Rate limit exceeded -- max 30 messages/minute'], 429);
+        }
 
         $type = $media ? 'mms' : 'sms';
         $messages = new MessageModel();
@@ -55,8 +76,13 @@ class Messages extends ResourceController
         ]);
 
         // Fetch outbound media now so the phone never needs to reach the source.
+        // Hard deadline: 10 URLs x multi-hop timeouts could otherwise hold this
+        // request for minutes and get it killed at the gateway -> client retry
+        // -> duplicate queued messages.
         $stored = 0;
+        $fetchDeadline = microtime(true) + 20;
         foreach ($media as $url) {
+            if (microtime(true) > $fetchDeadline) break;
             if (\App\Libraries\MediaStore::fetchRemote((int) $id, $url)) $stored++;
         }
         if ($stored) {
@@ -122,6 +148,7 @@ class Messages extends ResourceController
             'to'           => $m['to_addr'],
             'from'         => $m['from_addr'],
             'body'         => $m['body'],
+            'subject'      => $m['subject'] ?? null,
             'error'        => $m['error'],
             'num_media'    => (int) $m['media_count'],
             'date_created' => $m['created_at'],

@@ -56,15 +56,4 @@ $paths = new Paths();
 // LOAD THE FRAMEWORK BOOTSTRAP FILE
 require $paths->systemDirectory . '/Boot.php';
 
-// Two-way CalDAV -- sabre/dav speaks HTTP methods (PROPFIND/REPORT/…) that
-// CI4's router doesn't support, so intercept before the framework handles
-// the request. sabre drives SAPI headers/output itself; auth is HTTP Basic
-// against users.caldav_token, enforced inside the DAV server.
-$davPath = preg_replace('#^/index\.php#', '', parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '');
-if (str_starts_with($davPath, '/api/caldav')) {
-    \CodeIgniter\Boot::bootWorker($paths);
-    \App\Libraries\Caldav\Standalone::run('/api/caldav/');
-    exit(0);
-}
-
 exit(Boot::bootWeb($paths));
