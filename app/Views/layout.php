@@ -53,5 +53,22 @@
   <?php endif; ?>
   <?= $this->renderSection('content') ?>
 </main>
+<script>
+document.querySelectorAll(".sharebtn").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var u = b.getAttribute("data-url");
+    var done = function () {
+      var t = b.textContent; b.textContent = "copied";
+      setTimeout(function () { b.textContent = t; }, 1200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(u).then(done, function () { prompt("Copy link:", u); });
+    } else {
+      var i = document.createElement("input"); i.value = u;
+      document.body.appendChild(i); i.select(); document.execCommand("copy"); i.remove(); done();
+    }
+  });
+});
+</script>
 </body>
 </html>

@@ -1,0 +1,6 @@
+{
+  "versionCode": 22,
+  "versionName": "1.21",
+  "url": "/downloads/BenchSMS-1.21.apk",
+  "notes": "Oversized MMS media auto-compresses; unshrinkable media fails with the reason shown in the panel (no SMS to recipient)"
+}

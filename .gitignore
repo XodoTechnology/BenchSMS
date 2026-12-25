@@ -12,3 +12,6 @@
 /writable/uploads/*
 .phpunit.result.cache
 build/
+
+# Release artifacts served from /downloads
+/public/downloads/*.apk

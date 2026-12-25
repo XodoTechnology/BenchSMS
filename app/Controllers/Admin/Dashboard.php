@@ -3,6 +3,7 @@
 namespace App\Controllers\Admin;
 
 use App\Libraries\MediaStore;
+use App\Libraries\WebhookForwarder;
 use App\Models\DeviceModel;
 use App\Models\MessageAttachmentModel;
 use App\Models\MessageModel;
@@ -16,7 +17,7 @@ class Dashboard extends Controller
         $messages = new MessageModel();
         return view('admin/dashboard', [
             'devices'   => (new DeviceModel())->orderBy('id', 'DESC')->findAll(),
-            'recent'    => $messages->recent(20),
+            'recent'    => $this->withAttachments($messages->recent(20)),
             'queued'    => $messages->where('status', 'queued')->countAllResults(),
             'failed'    => $messages->where('status', 'failed')->countAllResults(),
             'pendingWh' => (new WebhookDeliveryModel())->where('delivered_at', null)->where('dead_at', null)->countAllResults(),
@@ -27,12 +28,11 @@ class Dashboard extends Controller
     {
         $messages = new MessageModel();
         $dir = $this->request->getGet('direction');
-        $rows = $messages->recent(200, in_array($dir, ['in', 'out']) ? $dir : null);
-        $attachments = new MessageAttachmentModel();
-        foreach ($rows as &$r) {
-            $r['attachments'] = $attachments->forMessage((int) $r['id']);
-        }
-        return view('admin/messages', ['messages' => $rows, 'dir' => $dir]);
+        return view('admin/messages', [
+            'messages' => $this->withAttachments(
+                $messages->recent(200, in_array($dir, ['in', 'out']) ? $dir : null)),
+            'dir' => $dir,
+        ]);
     }
 
     public function sendForm()
@@ -71,5 +71,17 @@ class Dashboard extends Controller
             $this->response->setBody(file_get_contents($full)),
             $a['mime'], $a['filename']
         );
+    }
+
+    private function withAttachments(array $rows): array
+    {
+        $attachments = new MessageAttachmentModel();
+        foreach ($rows as &$r) {
+            $r['attachments'] = $attachments->forMessage((int) $r['id']);
+            foreach ($r['attachments'] as &$a) {
+                $a['share_url'] = WebhookForwarder::mediaUrl($a);
+            }
+        }
+        return $rows;
     }
 }
