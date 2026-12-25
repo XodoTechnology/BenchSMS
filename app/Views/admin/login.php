@@ -25,6 +25,9 @@
   <?php if ($needEnv): ?>
     <p style="color:#9aa0ae;font-size:12px;margin:14px 0 0">First run: password comes from the <code>ADMIN_PASSWORD</code> env var.</p>
   <?php endif; ?>
+  <p style="color:#9aa0ae;font-size:12px;margin:14px 0 0;text-align:center">
+    Gateway phone app: <a href="/downloads/BenchSMS-latest.apk" style="color:#7aa5ff">download APK</a>
+  </p>
 </div>
 </body>
 </html>

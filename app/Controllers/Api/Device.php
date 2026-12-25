@@ -130,6 +130,30 @@ class Device extends ResourceController
         return $this->respond(['status' => 'ok']);
     }
 
+    // POST /api/v1/device/messages/{id}/requeue -- app "resend" button:
+    // flips a finished outbound message back to queued for another attempt.
+    public function requeue($id = null)
+    {
+        $device = $this->request->benchsmsDevice;
+        $messages = new MessageModel();
+        $msg = $messages->where('device_id', $device['id'])
+            ->where('direction', 'out')->find((int) $id);
+        if (!$msg) return $this->failNotFound('Message not found');
+        if (!in_array($msg['status'], ['failed', 'sent', 'delivered'], true)) {
+            return $this->respond(
+                ['status' => 'error', 'message' => 'Message is not in a resendable state'], 409);
+        }
+
+        $messages->update($msg['id'], [
+            'status'    => 'queued',
+            'error'     => null,
+            'sent_at'   => null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        WebhookForwarder::fire((int) $msg['id'], 'status');
+        return $this->respond(['status' => 'ok']);
+    }
+
     // POST /api/v1/device/inbound
     // {from, body?, type?: sms|mms, subject?, received_at?, attachments?: [{mime, filename, data}]}
     public function inbound()
