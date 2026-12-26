@@ -32,6 +32,8 @@ $routes->group('api/v1/device', ['namespace' => 'App\Controllers\Api'], function
     $routes->get('outbox', 'Device::outbox', ['filter' => 'deviceauth']);
     $routes->post('messages/(:num)/result', 'Device::result/$1', ['filter' => 'deviceauth']);
     $routes->post('messages/(:num)/requeue', 'Device::requeue/$1', ['filter' => 'deviceauth']);
+    $routes->post('report-sent-sms', 'Device::reportSentSms', ['filter' => 'deviceauth']);
+    $routes->post('call', 'Device::call', ['filter' => 'deviceauth']);
     $routes->post('inbound', 'Device::inbound', ['filter' => 'deviceauth']);
     $routes->get('attachment/(:num)', 'Device::attachment/$1', ['filter' => 'deviceauth']);
 });

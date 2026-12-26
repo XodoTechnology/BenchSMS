@@ -80,6 +80,7 @@
       <select name="event" style="flex:0 0 140px">
         <option value="inbound">inbound</option>
         <option value="status">status</option>
+        <option value="call">call</option>
         <option value="all">all</option>
       </select>
       <button type="submit" style="flex:0">Add</button>

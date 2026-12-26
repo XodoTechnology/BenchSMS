@@ -154,6 +154,77 @@ class Device extends ResourceController
         return $this->respond(['status' => 'ok']);
     }
 
+    // POST /api/v1/device/report-sent-sms {to, body} -- the phone fired an
+    // SMS itself outside the outbox (e.g. call auto-reply); the radio send
+    // already happened, so record it as sent rather than queueing a resend.
+    public function reportSentSms()
+    {
+        $device = $this->request->benchsmsDevice;
+        $json = $this->jsonBody();
+
+        $to   = is_scalar($json['to'] ?? null) ? trim((string) $json['to']) : '';
+        $body = is_scalar($json['body'] ?? null) ? mb_substr((string) $json['body'], 0, 1600) : '';
+        if ($to === '' || mb_strlen($to) > 64) {
+            return $this->failValidationErrors(['to' => 'required, max 64 chars']);
+        }
+        if ($body === '') {
+            return $this->failValidationErrors(['body' => 'required']);
+        }
+
+        $messages = new MessageModel();
+        $id = $messages->insert([
+            'device_id'   => $device['id'],
+            'sid'         => MessageModel::newSid(),
+            'direction'   => 'out',
+            'type'        => 'sms',
+            'to_addr'     => $to,
+            'from_addr'   => $device['phone_number'],
+            'body'        => $body,
+            'status'      => 'sent',
+            'sent_at'     => date('Y-m-d H:i:s'),
+            'num_segments' => 1,
+        ]);
+        return $this->respondCreated(['id' => $id, 'status' => 'sent']);
+    }
+
+    // POST /api/v1/device/call {number, sms_replied?} -- the phone reports an
+    // incoming call attempt (answer+hangup and any auto-reply SMS already
+    // happened on the device). Stored as a 'call' message row and pushed to
+    // 'call' webhooks (e.g. TechBench missed-call alerts).
+    public function call()
+    {
+        $device = $this->request->benchsmsDevice;
+        $json = $this->jsonBody();
+
+        if (!\App\Libraries\RateLimit::hits('device:' . $device['id'], 60, 60)) {
+            return $this->respond(['status' => 'error', 'message' => 'Rate limit exceeded'], 429);
+        }
+
+        $from = is_scalar($json['number'] ?? null) ? trim((string) $json['number']) : '';
+        if ($from === '' || mb_strlen($from) > 64) {
+            return $this->failValidationErrors(['number' => 'required, max 64 chars']);
+        }
+        $replied = !empty($json['sms_replied']);
+
+        $messages = new MessageModel();
+        $id = $messages->insert([
+            'device_id'   => $device['id'],
+            'sid'         => MessageModel::newSid(),
+            'direction'   => 'in',
+            'type'        => 'call',
+            'to_addr'     => $device['phone_number'],
+            'from_addr'   => $from,
+            'body'        => $replied
+                ? 'Incoming call -- auto-reply SMS sent'
+                : 'Incoming call',
+            'status'      => 'received',
+            'received_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        WebhookForwarder::fire((int) $id, 'call');
+        return $this->respondCreated(['id' => (int) $id]);
+    }
+
     // POST /api/v1/device/inbound
     // {from, body?, type?: sms|mms, subject?, received_at?, attachments?: [{mime, filename, data}]}
     public function inbound()

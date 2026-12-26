@@ -28,10 +28,18 @@ class Dashboard extends Controller
     {
         $messages = new MessageModel();
         $dir = $this->request->getGet('direction');
+        $type = $this->request->getGet('type');
+        $q = trim((string) $this->request->getGet('q'));
         return view('admin/messages', [
             'messages' => $this->withAttachments(
-                $messages->recent(200, in_array($dir, ['in', 'out']) ? $dir : null)),
+                $messages->browse(
+                    in_array($dir, ['in', 'out'], true) ? $dir : null,
+                    is_string($type) ? $type : null,
+                    $q
+                )),
             'dir' => $dir,
+            'type' => $type,
+            'q' => $q,
         ]);
     }
 

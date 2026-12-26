@@ -1,6 +1,6 @@
 {
-  "versionCode": 23,
-  "versionName": "1.22",
-  "url": "/downloads/BenchSMS-1.22.apk",
-  "notes": "Merged reliability hardening (ApiQueue retry, TokenStore, delivery reports) with working MMS both directions + media auto-compress"
+  "versionCode": 27,
+  "versionName": "1.26",
+  "url": "/downloads/BenchSMS-1.26.apk",
+  "notes": "Incoming calls: answer then hang up once connected (no voicemail), auto-SMS to AU mobiles, call attempts reported to the panel"
 }

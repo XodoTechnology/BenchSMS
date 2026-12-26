@@ -94,4 +94,26 @@ class MessageModel extends Model
         if ($direction) $b->where('direction', $direction);
         return $b->findAll();
     }
+
+    /**
+     * Admin message browser -- direction/type filters plus free-text
+     * search. Each whitespace-separated term must match somewhere across
+     * body, addresses or subject (AND across terms, OR across fields).
+     */
+    public function browse(?string $direction, ?string $type, string $q, int $limit = 300): array
+    {
+        $b = $this->orderBy('id', 'DESC')->limit($limit);
+        if (in_array($direction, ['in', 'out'], true)) $b->where('direction', $direction);
+        if (in_array($type, ['sms', 'mms', 'call'], true)) $b->where('type', $type);
+        foreach (preg_split('/\s+/', trim($q)) ?: [] as $t) {
+            if ($t === '') continue;
+            $b->groupStart()
+                ->like('body', $t)
+                ->orLike('from_addr', $t)
+                ->orLike('to_addr', $t)
+                ->orLike('subject', $t)
+                ->groupEnd();
+        }
+        return $b->findAll();
+    }
 }
