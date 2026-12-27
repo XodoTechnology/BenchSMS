@@ -5,7 +5,7 @@ Android phone on a SIM: client apps POST to a plain HTTP API, the phone app
 (BenchSMS.App) polls the outbox and sends/receives over the cellular network.
 
 ```
-TechBench ──POST {to,body}──► BenchSMS ──outbox poll──► BenchSMS.App (Android)
+Client app ──POST {to,body}──► BenchSMS ──outbox poll──► BenchSMS.App (Android)
    ▲                            │                          │  SmsManager
    └────── webhook (Twilio form fields) ◄──── inbound ◄─────┘
 ```
@@ -34,18 +34,20 @@ docker compose up -d --build
 composer install && php spark migrate && php spark serve --port 8085
 ```
 
-Full walkthrough (server + phone + TechBench wiring + ops): **[INSTALL.md](INSTALL.md)**.
+Full walkthrough (server + phone + client wiring + ops): **[INSTALL.md](INSTALL.md)**.
 
 Then open `/` -- log in with `ADMIN_PASSWORD`, go to **Settings**:
 
 1. **API keys** -- create one for each client app.
 2. **Generate pairing code** -- enter it in the Android app to pair the phone.
-3. **Webhooks** -- add `https://your-techbench/api/webhooks/sms/{token}` as an
-   `inbound` webhook so received texts land in TechBench's SMS threads.
+3. **Webhooks** -- add your app's inbound URL (e.g. TechBench's
+   `https://<host>/api/webhooks/sms/{token}`) as an `inbound` webhook so
+   received texts get pushed to it.
 
-## Wiring up TechBench
+## Example client: TechBench
 
-In TechBench **Settings → SMS**, pick the **Generic HTTP** provider:
+Any app that can POST JSON works -- the API is deliberately Twilio-shaped.
+TechBench, for instance, uses its **Generic HTTP** SMS provider:
 
 | Field | Value |
 |---|---|

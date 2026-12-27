@@ -1,16 +1,17 @@
 # BenchSMS -- Setup Guide
 
-Turn an Android phone with a SIM into an SMS/MMS gateway for TechBench (or
-anything else that can POST HTTP). Three pieces:
+Turn an Android phone with a SIM into an SMS/MMS gateway for your own apps
+(anything that can POST HTTP -- TechBench is the reference client).
+Three pieces:
 
 | Piece | Where | What |
 |---|---|---|
 | `BenchSMS` | server | queue, API keys, webhooks, admin UI |
 | `BenchSMS.App` | Android phone | sends/receives over the SIM |
-| TechBench | SaaS app | talks to BenchSMS via the "generic" SMS provider |
+| client app | e.g. TechBench | talks to BenchSMS via a plain-HTTP provider |
 
 ```
-TechBench ──POST──► BenchSMS ──poll──► phone (SIM) ──send──► carrier
+client app ──POST──► BenchSMS ──poll──► phone (SIM) ──send──► carrier
    ▲                  │                     ▲
    └── webhook ◄──────┴── inbound ◄─────────┘
 ```
@@ -126,7 +127,7 @@ Verification: dashboard shows the device **online** with battery/signal;
 Messages shows your test SMS go `queued → sending → sent` and the webhook
 delivery log shows a 200.
 
-## 5. TechBench wiring
+## 5. Client wiring (example: TechBench)
 
 Settings → SMS → provider **Generic HTTP**:
 
